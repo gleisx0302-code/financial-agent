@@ -14,6 +14,7 @@ from langgraph.prebuilt import ToolNode
 # Import the abstract tool methods from agent_utils
 from tradingagents.agents.utils.agent_utils import (
     build_instrument_context,
+    execute_python,
     get_balance_sheet,
     get_cashflow,
     get_fundamentals,
@@ -29,7 +30,8 @@ from tradingagents.agents.utils.agent_utils import (
     resolve_instrument_identity,
 )
 from tradingagents.agents.utils.memory import TradingMemoryLog
-from tradingagents.dataflows.config import set_config
+from tradingagents.agents.utils.research_notebook import ResearchNotebook
+from tradingagents.dataflows.config import get_config, set_config
 from tradingagents.dataflows.utils import safe_ticker_component
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.llm_clients import create_llm_client
@@ -129,6 +131,7 @@ class TradingAgentsGraph:
         self.quick_thinking_llm = quick_client.get_llm()
 
         self.memory_log = TradingMemoryLog(self.config)
+        self.notebook = ResearchNotebook(self.config)
 
         # Create tool nodes
         self.tool_nodes = self._create_tool_nodes()
@@ -209,6 +212,11 @@ class TradingAgentsGraph:
 
     def _create_tool_nodes(self) -> dict[str, ToolNode]:
         """Create tool nodes for different data sources using abstract methods."""
+        # execute_python lets the market and fundamentals analysts compute real
+        # numbers (indicators, regressions, DCF) instead of estimating them. It
+        # must be registered both here (so the call executes) and in each
+        # analyst's bound tool list (so the model knows it exists). It no-ops
+        # with a clear message when code_execution_enabled is False.
         return {
             "market": ToolNode(
                 [
@@ -220,6 +228,8 @@ class TradingAgentsGraph:
                     # LLM and required by its prompt; must be executable here or
                     # the call fails and the model reports it "unavailable").
                     get_verified_market_snapshot,
+                    # Sandboxed computation
+                    execute_python,
                 ]
             ),
             "social": ToolNode(
@@ -245,6 +255,8 @@ class TradingAgentsGraph:
                     get_balance_sheet,
                     get_cashflow,
                     get_income_statement,
+                    # Sandboxed computation (DCF, comparables, ratios)
+                    execute_python,
                 ]
             ),
         }
@@ -506,9 +518,68 @@ class TradingAgentsGraph:
             )
         return write_report_tree(final_state, ticker, save_path)
 
+    def begin_run(self, company_name, trade_date) -> str:
+        """Prepare per-run state shared by the propagate() path and the CLI.
+
+        The CLI builds and streams the graph itself rather than calling
+        ``_run_graph``, so this common setup must be reachable from both. It
+        publishes the current run's ticker and date into the global dataflows
+        config — so the execute_python tool (built once at __init__) can
+        pre-fetch price data clamped to this trade_date, keeping the sandbox
+        point-in-time safe — and returns the reusable research notes recalled
+        for this instrument (gated to the trade date on historical runs via the
+        same point-in-time cutoff as lessons, so a backtest can't read notes
+        written in its own future).
+        """
+        set_config({
+            "current_ticker": company_name,
+            "current_trade_date": str(trade_date),
+            # Market benchmark for the sandbox's benchmark_df injection (beta,
+            # correlation, relative-return). Resolved once here so the tool —
+            # built once at __init__ — injects the right index for this run.
+            "current_benchmark": self._resolve_benchmark(company_name),
+        })
+        identity = resolve_instrument_identity(company_name)
+        return self.notebook.get_relevant_notes(
+            company_name,
+            sector=identity.get("sector") if isinstance(identity, dict) else None,
+            as_of=self._memory_as_of(trade_date),
+        )
+
+    def record_research_note(self, final_state, company_name, trade_date) -> None:
+        """Distill and store one reusable, outcome-independent research note.
+
+        Unlike the deferred profit/loss reflection, this does not wait for the
+        market outcome — it captures the analytical framework and durable
+        insights right now, so a later cross-company run can reuse them. Shared
+        by both run paths and best-effort: a failure here must not fail the run.
+        """
+        if not self.config.get("research_memory_enabled", True):
+            return
+        try:
+            note = self.reflector.distill_research_note(final_state)
+            if note and note.strip():
+                identity = resolve_instrument_identity(company_name)
+                tags = []
+                if isinstance(identity, dict) and identity.get("industry"):
+                    tags.append(identity["industry"])
+                self.notebook.add_note(
+                    trade_date=trade_date,
+                    ticker=company_name,
+                    sector=identity.get("sector") if isinstance(identity, dict) else None,
+                    tags=tags,
+                    content=note.strip(),
+                )
+        except Exception as exc:  # noqa: BLE001 - notebook is non-critical
+            logger.warning("research note distillation failed: %s", exc)
+
     def _run_graph(self, company_name, trade_date, asset_type: str = "stock",
                    checkpoint_thread_id: str | None = None):
         """Execute the graph and write the resulting state to disk and memory log."""
+        # Publish the run context and recall reusable research notes. Shared
+        # with the CLI via begin_run so both run paths behave identically.
+        research_notes = self.begin_run(company_name, trade_date)
+
         # Initialize state — inject memory log context for PM and the
         # deterministically resolved instrument identity for all agents. On a
         # historical run, gate lessons to those whose outcome was known by the
@@ -517,12 +588,14 @@ class TradingAgentsGraph:
             company_name, as_of=self._memory_as_of(trade_date)
         )
         instrument_context = self.resolve_instrument_context(company_name, asset_type)
+
         init_agent_state = self.propagator.create_initial_state(
             company_name,
             trade_date,
             asset_type=asset_type,
             past_context=past_context,
             instrument_context=instrument_context,
+            research_notes=research_notes,
         )
         args = self.propagator.get_graph_args()
 
@@ -567,6 +640,9 @@ class TradingAgentsGraph:
             trade_date=trade_date,
             final_trade_decision=final_state["final_trade_decision"],
         )
+
+        # Distill and store a reusable research note (shared with the CLI path).
+        self.record_research_note(final_state, company_name, trade_date)
 
         # Clear checkpoint on successful completion to avoid stale state.
         self.clear_checkpoint_on_success(company_name, trade_date, asset_type)

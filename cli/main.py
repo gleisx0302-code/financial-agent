@@ -1117,11 +1117,18 @@ def run_analysis(checkpoint: bool | None = None):
         instrument_context = graph.resolve_instrument_context(
             selections["ticker"], selections["asset_type"]
         )
+        # Publish the run context (for execute_python's point-in-time data) and
+        # recall reusable research notes. The CLI streams the graph itself, so
+        # it must run the same per-run setup _run_graph does (#research-memory).
+        research_notes = graph.begin_run(
+            selections["ticker"], selections["analysis_date"]
+        )
         init_agent_state = graph.propagator.create_initial_state(
             selections["ticker"],
             selections["analysis_date"],
             asset_type=selections["asset_type"],
             instrument_context=instrument_context,
+            research_notes=research_notes,
         )
         # Pass callbacks to graph config for tool execution tracking
         # (LLM tracking is handled separately via LLM constructor)
@@ -1257,6 +1264,12 @@ def run_analysis(checkpoint: bool | None = None):
         final_state = {}
         for chunk in trace:
             final_state.update(chunk)
+
+        # Distill and store a reusable research note, same as the propagate()
+        # path — so cross-session memory works when run from the CLI too.
+        graph.record_research_note(
+            final_state, selections["ticker"], selections["analysis_date"]
+        )
 
         # Update all agent statuses to completed
         for agent in message_buffer.agent_status:

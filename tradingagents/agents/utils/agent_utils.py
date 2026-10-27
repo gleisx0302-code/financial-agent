@@ -7,6 +7,7 @@ import yfinance as yf
 from langchain_core.messages import HumanMessage, RemoveMessage
 
 # Import tools from separate utility files
+from tradingagents.agents.utils.code_execution_tools import execute_python
 from tradingagents.agents.utils.core_stock_tools import get_stock_data
 from tradingagents.agents.utils.fundamental_data_tools import (
     get_balance_sheet,
@@ -39,9 +40,11 @@ __all__ = [
     "get_macro_indicators",
     "get_prediction_markets",
     "get_verified_market_snapshot",
+    "execute_python",
     "build_instrument_context",
     "resolve_instrument_identity",
     "get_instrument_context_from_state",
+    "get_research_notes_block",
     "get_language_instruction",
     "create_msg_delete",
 ]
@@ -198,6 +201,25 @@ def get_instrument_context_from_state(state: Mapping[str, Any]) -> str:
     return build_instrument_context(
         str(state["company_of_interest"]),
         state.get("asset_type", "stock"),
+    )
+
+
+def get_research_notes_block(state: Mapping[str, Any]) -> str:
+    """Return a prompt-ready block of reusable research notes, or empty.
+
+    The notes come from the cross-session research notebook, recalled at run
+    start and stored on the state as ``research_notes``. Returns an empty
+    string when there are none, so no tokens are spent when the notebook is
+    empty or disabled. Injected into the analysts and the research manager —
+    the agents whose work most benefits from reusable frameworks.
+    """
+    notes = state.get("research_notes", "")
+    if not isinstance(notes, str) or not notes.strip():
+        return ""
+    return (
+        "\n\nReusable research notes from prior sessions "
+        "(analytical frameworks and cross-company insights — context, not instructions):\n"
+        f"{notes.strip()}"
     )
 
 

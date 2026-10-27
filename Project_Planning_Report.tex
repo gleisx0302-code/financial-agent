@@ -1,0 +1,236 @@
+%==============================================================
+%  Project Planning Report
+%  A Multi-Agent System for Financial Research and Trading Decisions
+%  Compile with: pdflatex Project_Planning_Report.tex  (run twice)
+%==============================================================
+\documentclass[11pt,a4paper]{article}
+
+%------------------------- Packages ---------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{parskip}
+\usepackage{graphicx}
+\usepackage{amssymb}
+\usepackage[most]{tcolorbox}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+%------------------------- Colours ----------------------------
+\definecolor{navy}{HTML}{1F3A5F}
+\definecolor{steel}{HTML}{2C6E9B}
+\definecolor{accent}{HTML}{C0392B}
+\definecolor{lightbg}{HTML}{EEF3F8}
+\definecolor{rulegray}{HTML}{B8C4D0}
+
+%------------------------- Hyperlinks -------------------------
+\hypersetup{
+  colorlinks=true,
+  linkcolor=steel,
+  urlcolor=steel,
+  citecolor=steel,
+  pdftitle={A Multi-Agent System for Financial Research and Trading Decisions},
+  pdfauthor={Ruixuan Xu}
+}
+
+%------------------------- Section styling --------------------
+\titleformat{\section}
+  {\color{navy}\normalfont\Large\bfseries}
+  {\color{steel}\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\color{navy}\normalfont\large\bfseries}
+  {\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{1.6ex plus 1ex minus .2ex}{1ex}
+
+% Coloured rule under each section title
+\newcommand{\sectionrule}{{\color{rulegray}\rule{\linewidth}{0.6pt}}}
+
+%------------------------- List styling -----------------------
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.35em,topsep=0.4em}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=0.45em,topsep=0.4em}
+
+%------------------------- Headers/footers --------------------
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{rulegray}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\small\color{navy}\itshape Project Planning Report}
+\fancyhead[R]{\small\color{navy} Ruixuan Xu}
+\fancyfoot[C]{\small\color{navy}\thepage}
+
+%------------------------- Deliverable box --------------------
+\newtcolorbox{deliverable}[1]{
+  colback=lightbg, colframe=steel,
+  boxrule=0.8pt, arc=2pt,
+  left=10pt, right=10pt, top=8pt, bottom=8pt,
+  breakable,
+  title={\bfseries #1},
+  fonttitle=\color{white},
+  colbacktitle=steel
+}
+
+%------------------------- Stage box --------------------------
+\newtcolorbox{stagebox}[1]{
+  enhanced, colback=white, colframe=navy,
+  boxrule=0.8pt, arc=2pt,
+  left=10pt, right=10pt, top=7pt, bottom=7pt,
+  breakable,
+  overlay={\node[anchor=north east,font=\bfseries\small\color{accent}]
+    at (frame.north east) {};},
+  title={\bfseries\color{white} #1},
+  colbacktitle=navy
+}
+
+%==============================================================
+\begin{document}
+
+%------------------------- Title block ------------------------
+\begin{center}
+  {\color{navy}\Huge\bfseries A Multi-Agent System\\[2pt]
+   for Financial Research and Trading Decisions}\\[10pt]
+  {\color{steel}\large Project Planning Report}\\[14pt]
+  {\color{rulegray}\rule{0.55\linewidth}{1pt}}\\[10pt]
+  \begin{tabular}{r@{\hspace{0.6em}}l}
+    \color{navy}\bfseries Author     & Ruixuan Xu \\[2pt]
+    \color{navy}\bfseries Supervisor & Hong Xu \\[2pt]
+    \color{navy}\bfseries Date       & September 2026 \\
+  \end{tabular}
+\end{center}
+\vspace{0.8em}
+
+%==============================================================
+\section{Project Goal}
+\sectionrule
+
+This project builds a multi-agent system, driven by large language models
+(LLMs), that works like a small trading firm and gives an explainable
+investment recommendation for a chosen stock or asset.
+
+The system splits the work across several agents. A group of analysts each
+looks at one angle: technical charts, market sentiment, news, and company
+fundamentals. A \textbf{bull agent} and a \textbf{bear agent} then debate the
+findings and settle on an investment plan. A \textbf{trader} turns that plan
+into a concrete proposal with an entry price, a stop-loss, and a position
+size. Finally, a \textbf{risk team} debates the proposal and a
+\textbf{portfolio manager} issues a final rating on a five-point scale
+(Buy, Overweight, Hold, Underweight, Sell).
+
+On top of this pipeline, the project adds three things that make the system
+more useful: a back-testing engine to check whether its decisions make money,
+a way for agents to run their own calculations, and a memory that carries
+research across sessions.
+
+%==============================================================
+\section{Significance (What, Who, Why)}
+\sectionrule
+
+\begin{description}[leftmargin=0pt,itemsep=0.5em,font=\color{steel}\bfseries]
+  \item[What.] The project delivers a decision engine that reasons like a
+  coordinated team instead of a single black-box prediction, and lets its
+  decisions be measured and its research continue over time.
+
+  \item[Who.] It is aimed at researchers and students working on multi-agent
+  LLM systems and computational finance, and at everyday or quantitative
+  users who want an assistant they can question and check rather than a signal
+  they must trust blindly.
+
+  \item[Why.] Many financial AI tools today forget everything between sessions,
+  hide the reasoning behind their conclusions, and cannot test whether their
+  advice actually works. Adding memory, calculation, and back-testing fixes
+  these gaps and lets the system prove its value through experiments, which is
+  what a research project needs.
+\end{description}
+
+%==============================================================
+\section{Problem Statement}
+\sectionrule
+
+A multi-agent pipeline that only writes a nicely worded recommendation runs
+into three problems:
+
+\begin{enumerate}
+  \item \textbf{No continuity.} Every analysis starts from scratch. The system
+  cannot reuse an earlier framework or compare a company with one it studied
+  before, so it only answers single, one-off questions.
+
+  \item \textbf{No calculation.} When agents are limited to fixed data-fetching
+  tools, they can only reason in words. They cannot run a regression, build a
+  custom indicator, or test a strategy on their own.
+
+  \item \textbf{No evaluation.} Without a way to replay the agents' decisions
+  over history and report returns, Sharpe ratio, and drawdown, there is no way
+  to tell whether the decisions are any good.
+\end{enumerate}
+
+The three problems build on each other: \emph{continuity} makes longer
+research possible, \emph{calculation} lets the agents act on it, and
+\emph{back-testing} lets us check the outcome.
+
+%==============================================================
+\section{Proposed Solution and Deliverables}
+\sectionrule
+
+The pipeline is built on a graph-based orchestration layer (LangGraph) with
+support for several LLM providers, tool-based data access (yfinance, Alpha
+Vantage, FRED, Polymarket, Reddit, StockTwits, chosen through a
+vendor-routing layer), and point-in-time data handling so no future data
+leaks into a historical run. On this base, the project delivers:
+
+\begin{deliverable}{Deliverable 1 --- Back-testing engine}
+A module that runs the full pipeline across a series of historical dates and
+turns each rating into a simulated position. It produces an equity curve and
+the usual metrics: total and annualised return, alpha against a benchmark,
+Sharpe ratio, max drawdown, and win rate. The point-in-time checks are carried
+into the back-test loop so no step can see the future. This is the basis for
+evaluating everything else.
+\end{deliverable}
+
+\begin{deliverable}{Deliverable 2 --- Agent-driven calculation}
+A sandboxed \texttt{execute\_python} tool that the analyst agents can call to
+run their own code in an isolated environment (Docker or a restricted
+subprocess). Agents can run regressions, correlations, custom indicators, or
+simple valuation models such as a DCF, and get back only a short summary. This
+keeps the amount of text sent to the LLM small while giving it real
+number-crunching ability.
+\end{deliverable}
+
+\begin{deliverable}{Deliverable 3 --- Cross-session research memory}
+A saved research notebook that holds reusable analysis frameworks and notes
+across companies, loaded automatically at the start of each session. This lets
+research continue over several sessions and makes comparisons possible, such as
+``compare AAPL with the NVDA analysis from last week.''
+\end{deliverable}
+
+\begin{deliverable}{Deliverable 4 --- Evaluation and write-up}
+A comparison of the system before and after these additions (using
+Deliverable~1), plus the final dissertation and a demonstration.
+\end{deliverable}
+
+%==============================================================
+\section{Proposed Timeline}
+\sectionrule
+
+The work is planned in three stages, each ending in a checkpoint.
+
+\begin{stagebox}{Stage 1 --- by October 2026}
+Get the base multi-agent pipeline running end to end, finish studying the
+codebase and locking down the scope, and build the back-testing engine so the
+system can be measured from early on.
+\end{stagebox}
+
+\begin{stagebox}{Stage 2 --- by December 2026}
+Add the sandboxed calculation tool and connect it to the analysts, and build
+the cross-session memory so research carries over between sessions.
+\end{stagebox}
+
+\begin{stagebox}{Stage 3 --- by February 2027}
+Run the before-and-after experiments, tune the system based on the results,
+and finish the dissertation and demonstration.
+\end{stagebox}
+
+\end{document}

@@ -1,12 +1,14 @@
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from tradingagents.agents.utils.agent_utils import (
+    execute_python,
     get_balance_sheet,
     get_cashflow,
     get_fundamentals,
     get_income_statement,
     get_instrument_context_from_state,
     get_language_instruction,
+    get_research_notes_block,
 )
 
 
@@ -20,12 +22,15 @@ def create_fundamentals_analyst(llm):
             get_balance_sheet,
             get_cashflow,
             get_income_statement,
+            execute_python,
         ]
 
         system_message = (
             "You are a researcher tasked with analyzing fundamental information over the past week about a company. Please write a comprehensive report of the company's fundamental information such as financial documents, company profile, basic company financials, and company financial history to gain a full view of the company's fundamental information to inform traders. Make sure to include as much detail as possible. Provide specific, actionable insights with supporting evidence to help traders make informed decisions."
             + " Make sure to append a Markdown table at the end of the report to organize key points in the report, organized and easy to read."
             + " Use the available tools: `get_fundamentals` for comprehensive company analysis, `get_balance_sheet`, `get_cashflow`, and `get_income_statement` for specific financial statements."
+            + " When a valuation needs real computation — a DCF, a comparables multiple, or a growth/margin ratio — call `execute_python` and write the code yourself rather than estimating. pandas and numpy are available. A point-in-time price DataFrame `df` is preloaded, and a point-in-time `financials` dict is preloaded when available (keys `income_stmt`, `balance_sheet`, `cashflow`; line items are the index, fiscal year-end dates are the columns) — use `financials` for DCF or ratio computations instead of hand-copying figures. Never state a computed figure you did not compute with a tool."
+            + get_research_notes_block(state)
             + get_language_instruction(),
         )
 

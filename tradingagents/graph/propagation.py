@@ -22,6 +22,7 @@ class Propagator:
         asset_type: str = "stock",
         past_context: str = "",
         instrument_context: str = "",
+        research_notes: str = "",
     ) -> dict[str, Any]:
         """Create the initial state for the agent graph.
 
@@ -30,6 +31,10 @@ class Propagator:
         ``TradingAgentsGraph.resolve_instrument_context``). When empty, agents
         fall back to ticker-only context via
         ``get_instrument_context_from_state``.
+
+        ``research_notes`` is the reusable-knowledge block recalled from the
+        cross-session research notebook; it is injected into the analysts and
+        the research manager (where frameworks matter most). Empty disables it.
         """
         return {
             "messages": [("human", company_name)],
@@ -38,6 +43,7 @@ class Propagator:
             "instrument_context": instrument_context,
             "trade_date": str(trade_date),
             "past_context": past_context,
+            "research_notes": research_notes,
             "investment_debate_state": InvestDebateState(
                 {
                     "bull_history": "",

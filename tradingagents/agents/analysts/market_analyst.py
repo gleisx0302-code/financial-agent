@@ -1,9 +1,11 @@
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 
 from tradingagents.agents.utils.agent_utils import (
+    execute_python,
     get_indicators,
     get_instrument_context_from_state,
     get_language_instruction,
+    get_research_notes_block,
     get_stock_data,
     get_verified_market_snapshot,
 )
@@ -19,6 +21,7 @@ def create_market_analyst(llm):
             get_stock_data,
             get_indicators,
             get_verified_market_snapshot,
+            execute_python,
         ]
 
         system_message = (
@@ -50,8 +53,11 @@ Volume-Based Indicators:
 
 Before writing the final report, call get_verified_market_snapshot for this ticker and the current date, and treat it as the source of truth for any exact OHLCV, price-level, or indicator-value claim. If another tool's output conflicts with the verified snapshot, flag the discrepancy rather than inventing a reconciled number. Do not claim historical validation, support/resistance bounces, or exact percentage moves unless they are directly supported by tool output with concrete dates and prices.
 
+When a claim needs real computation beyond the predefined indicators — a regression, a correlation, a beta estimate, volatility, or a custom indicator — call execute_python and write the code yourself. A point-in-time pandas DataFrame `df` of this instrument's OHLCV up to the analysis date is preloaded, and a point-in-time `benchmark_df` of the market benchmark (e.g. SPY) is preloaded too when available — use it to compute beta or correlation against the index. pandas/numpy are available. Never state a computed number you did not actually compute with a tool.
+
 Write a very detailed and nuanced report of the trends you observe. Provide specific, actionable insights with supporting evidence to help traders make informed decisions."""
             + """ Make sure to append a Markdown table at the end of the report to organize key points in the report, organized and easy to read."""
+            + get_research_notes_block(state)
             + get_language_instruction()
         )
 

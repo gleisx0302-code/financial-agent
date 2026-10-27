@@ -26,6 +26,16 @@ _ENV_OVERRIDES = {
     "TRADINGAGENTS_GOOGLE_THINKING_LEVEL":   "google_thinking_level",
     "TRADINGAGENTS_OPENAI_REASONING_EFFORT": "openai_reasoning_effort",
     "TRADINGAGENTS_ANTHROPIC_EFFORT":        "anthropic_effort",
+    # Sandboxed code execution (execute_python tool). Disabled by default: it
+    # runs model-generated code, so it is opt-in.
+    "TRADINGAGENTS_CODE_EXECUTION_ENABLED":        "code_execution_enabled",
+    "TRADINGAGENTS_CODE_EXECUTION_BACKEND":        "code_execution_backend",
+    "TRADINGAGENTS_CODE_EXECUTION_TIMEOUT_S":      "code_execution_timeout_s",
+    "TRADINGAGENTS_CODE_EXECUTION_MAX_MEMORY_MB":  "code_execution_max_memory_mb",
+    # Cross-session research notebook (reusable frameworks / cross-company insights).
+    "TRADINGAGENTS_RESEARCH_MEMORY_ENABLED":       "research_memory_enabled",
+    "TRADINGAGENTS_RESEARCH_NOTEBOOK_PATH":        "research_notebook_path",
+    "TRADINGAGENTS_RESEARCH_NOTEBOOK_MAX_ENTRIES": "research_notebook_max_entries",
 }
 
 
@@ -78,6 +88,30 @@ DEFAULT_CONFIG = _apply_env_overrides({
     # the oldest resolved entries are pruned once this limit is exceeded.
     # Pending entries are never pruned. None disables rotation entirely.
     "memory_log_max_entries": None,
+    # Sandboxed code execution (the execute_python tool). Lets analysts run
+    # model-written Python to compute real numbers (regressions, DCF, custom
+    # indicators) instead of estimating them. Enabled by default: the subprocess
+    # backend runs in an isolated child with no secrets, blocks network imports,
+    # and caps time/memory. Set False to turn it off; "docker" backend is the
+    # hardened production upgrade.
+    "code_execution_enabled": True,
+    "code_execution_backend": "subprocess",   # or "docker" (hardened)
+    "code_execution_timeout_s": 15,
+    # Importing pandas/numpy alone needs well over 512 MB, so the cap is set
+    # high enough not to abort interpreter startup while still bounding runaway
+    # allocations. Best-effort on macOS (see sandbox/runner.py).
+    "code_execution_max_memory_mb": 2048,
+    # Cross-session research notebook: reusable analysis frameworks and
+    # cross-company insights, distilled right after each analysis (no need to
+    # wait for the market outcome) and injected at the start of later runs.
+    # Benign, so enabled by default; set False to skip the extra distillation
+    # LLM call. Entries carry a date and are filtered point-in-time on recall.
+    "research_memory_enabled": True,
+    "research_notebook_path": os.getenv(
+        "TRADINGAGENTS_RESEARCH_NOTEBOOK_PATH",
+        os.path.join(_TRADINGAGENTS_HOME, "memory", "research_notebook.md"),
+    ),
+    "research_notebook_max_entries": 200,     # simple rotation; drops oldest
     # LLM settings
     "llm_provider": "openai",
     "deep_think_llm": "gpt-5.6",
