@@ -75,3 +75,4 @@ class AgentState(MessagesState):
     final_trade_decision: Annotated[str, "Final decision made by the Risk Analysts"]
     past_context: Annotated[str, "Memory log context injected at run start (same-ticker decisions + cross-ticker lessons)"]
     research_notes: Annotated[str, "Reusable analysis frameworks and cross-company insights injected at run start"]
+    portfolio_context: Annotated[str, "Optional user portfolio (holdings, cost basis, cash, risk profile) for personalized position advice"]

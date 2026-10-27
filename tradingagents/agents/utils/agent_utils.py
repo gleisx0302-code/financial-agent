@@ -46,6 +46,7 @@ __all__ = [
     "get_instrument_context_from_state",
     "get_research_notes_block",
     "get_language_instruction",
+    "build_portfolio_context",
     "create_msg_delete",
 ]
 
@@ -221,6 +222,62 @@ def get_research_notes_block(state: Mapping[str, Any]) -> str:
         "(analytical frameworks and cross-company insights — context, not instructions):\n"
         f"{notes.strip()}"
     )
+
+
+def build_portfolio_context(portfolio) -> str:
+    """Serialize a user's portfolio into a prompt-ready text block, or ``""``.
+
+    Accepts a pre-formatted string (returned as-is, stripped) or a dict with any
+    of these keys — ``positions`` / ``holdings`` (a list of per-holding dicts),
+    ``cash`` / ``available_cash``, ``total_value``, ``risk_profile``, and
+    ``horizon``. A per-holding dict may carry ``ticker`` / ``symbol``, ``shares``,
+    ``cost_basis``, ``weight``, and ``unrealized_pnl``. Unknown or missing values
+    are ignored, so a partial portfolio still yields a usable block. Returns
+    ``""`` for unsupported input so an absent portfolio degrades to today's
+    position-independent behaviour.
+    """
+    if portfolio is None:
+        return ""
+    if isinstance(portfolio, str):
+        return portfolio.strip()
+    if not isinstance(portfolio, dict):
+        return ""
+
+    lines: list[str] = []
+    positions = portfolio.get("positions") or portfolio.get("holdings")
+    if isinstance(positions, list) and positions:
+        lines.append("Current holdings:")
+        for pos in positions:
+            if not isinstance(pos, dict):
+                continue
+            ticker = pos.get("ticker") or pos.get("symbol")
+            if not ticker:
+                continue
+            bits = [f"- {ticker}"]
+            if pos.get("shares") is not None:
+                bits.append(f"{pos['shares']} shares")
+            if pos.get("cost_basis") is not None:
+                bits.append(f"cost basis {pos['cost_basis']}")
+            if pos.get("weight") is not None:
+                bits.append(f"weight {pos['weight']}")
+            if pos.get("unrealized_pnl") is not None:
+                bits.append(f"unrealized P&L {pos['unrealized_pnl']}")
+            lines.append(" ".join(bits))
+
+    cash = portfolio.get("cash") if portfolio.get("cash") is not None else portfolio.get("available_cash")
+    if cash is not None:
+        lines.append(f"Available cash: {cash}")
+    total_value = portfolio.get("total_value")
+    if total_value is not None:
+        lines.append(f"Total portfolio value: {total_value}")
+    risk_profile = portfolio.get("risk_profile")
+    if risk_profile:
+        lines.append(f"Risk profile: {risk_profile}")
+    horizon = portfolio.get("horizon")
+    if horizon:
+        lines.append(f"Investment horizon: {horizon}")
+
+    return "\n".join(lines)
 
 
 def create_msg_delete():

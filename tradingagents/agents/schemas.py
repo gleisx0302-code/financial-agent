@@ -209,6 +209,59 @@ def render_trader_proposal(proposal: TraderProposal) -> str:
 # ---------------------------------------------------------------------------
 
 
+class PositionAction(BaseModel):
+    """Personalized position action produced when portfolio context is supplied.
+
+    This is the machine-readable "what should *this user* do" layer that the
+    5-tier rating alone cannot express: the rating is a position-independent
+    view, whereas the action is anchored to the user's actual holdings, cost
+    basis, unrealized P&L, available cash, and risk profile.
+    """
+
+    action: Literal["buy", "add", "trim", "exit", "none"] = Field(
+        description=(
+            "Concrete action for the user's portfolio. Exactly one of: "
+            "'buy' (open a new position), 'add' (increase an existing position), "
+            "'trim' (reduce an existing position), 'exit' (close the position), "
+            "'none' (no change)."
+        ),
+    )
+    shares: int | None = Field(
+        default=None,
+        description=(
+            "Suggested number of shares to trade, a positive whole number. Omit "
+            "when action is 'none'."
+        ),
+    )
+    reasoning: str = Field(
+        description=(
+            "Why this action, grounded in the user's holdings, cost basis, "
+            "unrealized P&L, available cash, and risk profile. Two to three "
+            "sentences."
+        ),
+    )
+
+
+_ACTION_LABELS = {
+    "buy": "Buy (open a new position)",
+    "add": "Add (increase existing position)",
+    "trim": "Trim (reduce existing position)",
+    "exit": "Exit (close position)",
+    "none": "No change",
+}
+
+
+def render_position_action(action: PositionAction) -> str:
+    """Render a PositionAction to the markdown shape the rest of the system consumes."""
+    label = _ACTION_LABELS.get(action.action, action.action)
+    if action.shares is not None:
+        label += f" ({action.shares} shares)"
+    return "\n".join([
+        f"**Position Action**: {label}",
+        f"**Action Reasoning**: {action.reasoning}",
+    ])
+
+
 class PortfolioDecision(BaseModel):
     """Structured output produced by the Portfolio Manager.
 
@@ -248,6 +301,14 @@ class PortfolioDecision(BaseModel):
         default=None,
         description="Optional recommended holding period, e.g. '3-6 months'.",
     )
+    position_action: PositionAction | None = Field(
+        default=None,
+        description=(
+            "Optional personalized position action. Only provide this field when "
+            "portfolio context (holdings, cost basis, cash, risk profile) is "
+            "present in the prompt; otherwise leave it absent."
+        ),
+    )
 
     @field_validator("price_target", mode="before")
     @classmethod
@@ -274,6 +335,8 @@ def render_pm_decision(decision: PortfolioDecision) -> str:
         parts.extend(["", f"**Price Target**: {decision.price_target}"])
     if decision.time_horizon:
         parts.extend(["", f"**Time Horizon**: {decision.time_horizon}"])
+    if decision.position_action is not None:
+        parts.extend(["", render_position_action(decision.position_action)])
     return "\n".join(parts)
 
 

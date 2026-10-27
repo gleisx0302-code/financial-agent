@@ -40,6 +40,18 @@ def create_portfolio_manager(llm):
             else ""
         )
 
+        portfolio_context = state.get("portfolio_context", "")
+        portfolio_block = (
+            f"\n**User's Portfolio Context:**\n{portfolio_context}\n"
+            "Tailor the final decision to this portfolio: fill the Position "
+            "Action field with a concrete, cash- and risk-aware action "
+            "(buy/add/trim/exit/none) and sizing. If the user holds none of "
+            "this instrument, do not use 'Hold' — state whether the position "
+            "is worth opening.\n"
+            if portfolio_context
+            else ""
+        )
+
         prompt = f"""As the Portfolio Manager, synthesize the risk analysts' debate and deliver the final trading decision.
 
 {instrument_context}
@@ -57,6 +69,7 @@ def create_portfolio_manager(llm):
 - Research Manager's investment plan: **{research_plan}**
 - Trader's transaction proposal: **{trader_plan}**
 {lessons_line}
+{portfolio_block}
 **Risk Analysts Debate History:**
 {history}
 

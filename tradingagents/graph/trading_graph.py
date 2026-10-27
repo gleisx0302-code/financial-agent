@@ -14,6 +14,7 @@ from langgraph.prebuilt import ToolNode
 # Import the abstract tool methods from agent_utils
 from tradingagents.agents.utils.agent_utils import (
     build_instrument_context,
+    build_portfolio_context,
     execute_python,
     get_balance_sheet,
     get_cashflow,
@@ -413,7 +414,8 @@ class TradingAgentsGraph:
             f"asset={asset_type}",
         ])
 
-    def propagate(self, company_name, trade_date, asset_type: str = "stock"):
+    def propagate(self, company_name, trade_date, asset_type: str = "stock",
+                  portfolio=None):
         """Run the trading agents graph for a company on a specific date.
 
         ``asset_type`` selects between the stock pipeline (default) and the
@@ -422,6 +424,12 @@ class TradingAgentsGraph:
         ``checkpoint_enabled`` is set in config, the graph is recompiled with
         a per-ticker SqliteSaver so a crashed run can resume from the last
         successful node on a subsequent invocation with the same ticker+date.
+
+        ``portfolio`` (optional) is a dict or pre-formatted string describing
+        the user's current holdings, cost basis, available cash, and risk
+        profile. When provided it is serialized into the state so the Portfolio
+        Manager can issue a personalized position action; when omitted the run
+        stays position-independent (the default).
 
         Returns ``(final_state, signal)`` where ``signal`` is one of the 5-tier
         ratings (Buy / Overweight / Hold / Underweight / Sell) or ``"REVIEW"``
@@ -438,6 +446,7 @@ class TradingAgentsGraph:
             return self._run_graph(
                 company_name, trade_date, asset_type=asset_type,
                 checkpoint_thread_id=thread_id_value,
+                portfolio_context=build_portfolio_context(portfolio),
             )
 
     def begin_checkpoint(self, company_name, trade_date, asset_type: str = "stock") -> str | None:
@@ -574,7 +583,8 @@ class TradingAgentsGraph:
             logger.warning("research note distillation failed: %s", exc)
 
     def _run_graph(self, company_name, trade_date, asset_type: str = "stock",
-                   checkpoint_thread_id: str | None = None):
+                   checkpoint_thread_id: str | None = None,
+                   portfolio_context: str = ""):
         """Execute the graph and write the resulting state to disk and memory log."""
         # Publish the run context and recall reusable research notes. Shared
         # with the CLI via begin_run so both run paths behave identically.
@@ -596,6 +606,7 @@ class TradingAgentsGraph:
             past_context=past_context,
             instrument_context=instrument_context,
             research_notes=research_notes,
+            portfolio_context=portfolio_context,
         )
         args = self.propagator.get_graph_args()
 

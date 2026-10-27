@@ -23,6 +23,7 @@ class Propagator:
         past_context: str = "",
         instrument_context: str = "",
         research_notes: str = "",
+        portfolio_context: str = "",
     ) -> dict[str, Any]:
         """Create the initial state for the agent graph.
 
@@ -35,6 +36,10 @@ class Propagator:
         ``research_notes`` is the reusable-knowledge block recalled from the
         cross-session research notebook; it is injected into the analysts and
         the research manager (where frameworks matter most). Empty disables it.
+
+        ``portfolio_context`` is the serialized user portfolio (holdings, cost
+        basis, cash, risk profile) for personalized position advice. Empty
+        keeps the run position-independent, which is the default.
         """
         return {
             "messages": [("human", company_name)],
@@ -44,6 +49,7 @@ class Propagator:
             "trade_date": str(trade_date),
             "past_context": past_context,
             "research_notes": research_notes,
+            "portfolio_context": portfolio_context,
             "investment_debate_state": InvestDebateState(
                 {
                     "bull_history": "",
