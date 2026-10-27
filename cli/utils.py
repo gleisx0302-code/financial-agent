@@ -686,3 +686,72 @@ def ask_output_language() -> str:
         ).ask() or "").strip() or "English"
 
     return choice
+
+
+def ask_portfolio() -> dict | None:
+    """Optionally collect the user's portfolio for personalized position advice.
+
+    Returns a dict with ``positions`` (a list of ``{ticker, shares, cost_basis}``
+    dicts), plus optional ``cash``, ``risk_profile``, and ``horizon``, or
+    ``None`` when the user skips. The CLI serializes this into the graph state
+    so the Portfolio Manager can issue a concrete action anchored to the user's
+    actual holdings rather than a position-independent rating.
+    """
+    provide = questionary.confirm(
+        "Provide your current portfolio for personalized position advice?",
+        default=False,
+    ).ask()
+
+    if not provide:
+        return None
+
+    positions = []
+    while True:
+        ticker = (questionary.text(
+            "Holding ticker (leave empty when done, e.g. NVDA):",
+        ).ask() or "").strip()
+        if not ticker:
+            break
+
+        shares = questionary.text(
+            f"Shares held for {ticker} (whole number):",
+            validate=lambda x: (x.strip() == "" or x.strip().isdigit())
+            or "Enter a whole number of shares, or leave empty.",
+        ).ask()
+        cost = questionary.text(
+            f"Cost basis per share for {ticker} (optional, e.g. 189.5):",
+        ).ask()
+
+        position = {"ticker": ticker}
+        if shares and shares.strip():
+            position["shares"] = int(shares.strip())
+        if cost and cost.strip():
+            position["cost_basis"] = cost.strip()
+        positions.append(position)
+
+    cash = (questionary.text("Available cash (optional):").ask() or "").strip()
+    risk = questionary.select(
+        "Risk profile:",
+        choices=[
+            questionary.Choice("Conservative", "conservative"),
+            questionary.Choice("Balanced", "balanced"),
+            questionary.Choice("Aggressive", "aggressive"),
+        ],
+    ).ask()
+    horizon = (questionary.text(
+        "Investment horizon (optional, e.g. '1 year'):"
+    ).ask() or "").strip()
+
+    portfolio = {"positions": positions}
+    if cash:
+        portfolio["cash"] = cash
+    if risk:
+        portfolio["risk_profile"] = risk
+    if horizon:
+        portfolio["horizon"] = horizon
+
+    # Nothing meaningful collected -> treat as skipped.
+    if not positions and "cash" not in portfolio:
+        return None
+
+    return portfolio

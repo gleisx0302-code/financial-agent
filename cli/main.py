@@ -28,6 +28,7 @@ from cli.utils import (
     ask_minimax_region,
     ask_openai_reasoning_effort,
     ask_output_language,
+    ask_portfolio,
     ask_qwen_region,
     confirm_ollama_endpoint,
     detect_asset_type,
@@ -42,6 +43,7 @@ from cli.utils import (
     select_shallow_thinking_agent,
 )
 from tradingagents.default_config import DEFAULT_CONFIG
+from tradingagents.agents.utils.agent_utils import build_portfolio_context
 from tradingagents.graph.analyst_execution import (
     AnalystWallTimeTracker,
     build_analyst_execution_plan,
@@ -724,6 +726,23 @@ def get_user_selections():
             "Configure Claude effort level", ask_anthropic_effort,
         )
 
+    # Step 9: Optional portfolio context. Position-independent by default;
+    # supplying holdings lets the Portfolio Manager issue a personalized
+    # position action (buy/add/trim/exit/none) anchored to the user's account.
+    console.print(
+        create_question_box(
+            "Step 9: Your Portfolio (optional)",
+            "Provide your current holdings, available cash, and risk profile "
+            "for personalized position advice, or skip for a position-independent "
+            "view of the instrument."
+        )
+    )
+    portfolio = ask_portfolio()
+    if portfolio is not None:
+        console.print("[green]✓ Portfolio context captured[/green]")
+    else:
+        console.print("[dim]Skipped — position-independent advice[/dim]")
+
     return {
         "ticker": selected_ticker,
         "asset_type": asset_type.value,
@@ -738,6 +757,7 @@ def get_user_selections():
         "openai_reasoning_effort": reasoning_effort,
         "anthropic_effort": anthropic_effort,
         "output_language": output_language,
+        "portfolio": portfolio,
     }
 
 
@@ -1129,6 +1149,7 @@ def run_analysis(checkpoint: bool | None = None):
             asset_type=selections["asset_type"],
             instrument_context=instrument_context,
             research_notes=research_notes,
+            portfolio_context=build_portfolio_context(selections.get("portfolio")),
         )
         # Pass callbacks to graph config for tool execution tracking
         # (LLM tracking is handled separately via LLM constructor)
