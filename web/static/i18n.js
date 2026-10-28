@@ -9,6 +9,10 @@ window.I18N = {
     language: "语言",
 
     setup: "开始分析",
+    heroTitle: "股票与加密货币智能研判",
+    heroLede: "多位智能体并行研究，汇成一个可执行的交易决策。",
+    modelsEngine: "模型与引擎",
+    optional: "可选",
     instrument: "标的",
     instrumentHint: "输入代码，可带交易所后缀，如 SPY、0700.HK、BTC-USD",
     assetType: "资产类型",
@@ -111,6 +115,10 @@ window.I18N = {
     language: "Language",
 
     setup: "Start Analysis",
+    heroTitle: "Equity & Crypto Intelligence",
+    heroLede: "Multiple agents research in parallel, converging on one actionable call.",
+    modelsEngine: "Models & Engine",
+    optional: "Optional",
     instrument: "Instrument",
     instrumentHint: "Enter a ticker, exchange suffix when needed (SPY, 0700.HK, BTC-USD)",
     assetType: "Asset Type",

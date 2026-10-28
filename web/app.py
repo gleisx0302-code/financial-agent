@@ -7,7 +7,7 @@ import zipfile
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 
 from tradingagents.default_config import DEFAULT_CONFIG
@@ -112,8 +112,20 @@ def create_app() -> FastAPI:
         app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
     @app.get("/", include_in_schema=False)
-    def index() -> FileResponse:
-        return FileResponse(str(STATIC_DIR / "index.html"))
+    def index() -> Response:
+        # Serve index.html with cache-busting query strings on our own assets so
+        # browsers always pick up edits (vendored libs are left cacheable).
+        html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+        for name in ("styles.css", "i18n.js", "app.js"):
+            asset = STATIC_DIR / name
+            if asset.exists():
+                version = int(asset.stat().st_mtime)
+                html = html.replace(f"/static/{name}", f"/static/{name}?v={version}")
+        return Response(
+            html,
+            media_type="text/html",
+            headers={"Cache-Control": "no-cache"},
+        )
 
     return app
 

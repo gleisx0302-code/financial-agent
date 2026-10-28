@@ -76,7 +76,7 @@
     }
     return `
       <header class="topbar">
-        <div class="brand"><span class="logo">T</span><span>${t("appTitle")}</span></div>
+        <div class="brand"><span class="mark"></span><span>${t("appTitle")}</span></div>
         ${metaHtml}
         <div class="spacer"></div>
         <button class="icon-btn" id="btn-history">${t("history")}</button>
@@ -111,93 +111,92 @@
     renderShell("setup");
     const view = document.getElementById("view");
     view.innerHTML = `
-      <div class="setup-hero">
-        <h1>${t("appSubtitle")}</h1>
-        <p>${t("setup")}</p>
-      </div>
-      <div class="setup-grid">
-        <div class="card">
-          <h2><span class="step">01</span>${t("instrument")}</h2>
-          <div class="field">
-            <label>${t("instrumentHint")}</label>
-            <input type="text" id="f-ticker" placeholder="NVDA" />
-          </div>
-          <div class="row cols-2">
-            <div class="field">
-              <label>${t("assetType")}</label>
-              <div class="segmented" id="f-asset">
-                <button data-v="stock" class="on">${t("stock")}</button>
-                <button data-v="crypto">${t("crypto")}</button>
-              </div>
+      <div class="setup">
+        <div class="setup-head">
+          <h1>${t("heroTitle")}</h1>
+          <p class="lede">${t("heroLede")}</p>
+        </div>
+
+        <div class="primary-panel">
+          <div class="ticker-field">
+            <input type="text" id="f-ticker" class="ticker-input" placeholder="NVDA" autocomplete="off" spellcheck="false" />
+            <div class="segmented" id="f-asset">
+              <button data-v="stock" class="on">${t("stock")}</button>
+              <button data-v="crypto">${t("crypto")}</button>
             </div>
+          </div>
+          <div class="inline-fields">
             <div class="field">
               <label>${t("date")}</label>
               <input type="text" id="f-date" />
             </div>
-          </div>
-          <div class="field">
-            <label>${t("language_opt")}</label>
-            <select id="f-lang">${(meta.languages || []).map((l) => `<option value="${esc(l)}" ${l === meta.defaults.output_language ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
-          </div>
-        </div>
-
-        <div class="card">
-          <h2><span class="step">02</span>${t("team")}</h2>
-          <p class="sub">${t("depth")}</p>
-          <div class="segmented" id="f-depth">
-            ${meta.depth_options.map((d, i) => `<button data-v="${d.value}" class="${i === 0 ? "on" : ""}">${t(["depthShallow", "depthMedium", "depthDeep"][i])}</button>`).join("")}
-          </div>
-          <p class="sub" style="margin-top:16px">${t("team")}</p>
-          <div class="pills" id="f-analysts">
-            ${meta.analysts.map((a) => `<label class="pill on"><input type="checkbox" value="${esc(a.key)}" checked />${esc(a.label)}</label>`).join("")}
-          </div>
-          <p class="muted" id="crypto-hint" style="display:none;margin-top:10px">${t("detectCryptoFundamentals")}</p>
-        </div>
-
-        <div class="card span-2">
-          <h2><span class="step">03</span>${t("models")}</h2>
-          <div class="row cols-2">
             <div class="field">
-              <label>${t("provider")} <span class="badge" id="key-badge"></span></label>
-              <select id="f-provider">${meta.providers.map((p) => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("")}</select>
-            </div>
-            <div class="field">
-              <label>${t("backendUrl")}</label>
-              <input type="text" id="f-backend" placeholder="https://…" />
+              <label>${t("language_opt")}</label>
+              <select id="f-lang">${(meta.languages || []).map((l) => `<option value="${esc(l)}" ${l === meta.defaults.output_language ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
             </div>
           </div>
-          <div class="row cols-2">
-            <div class="field" id="quick-pick"></div>
-            <div class="field" id="deep-pick"></div>
-          </div>
-          <div class="row cols-3" id="thinking-config" style="display:none"></div>
+          <p class="crypto-note" id="crypto-hint" hidden>${t("detectCryptoFundamentals")}</p>
         </div>
 
-        <div class="card span-2">
-          <h2><span class="step">04</span>${t("portfolio")}</h2>
-          <p class="sub">${t("portfolioHint")}</p>
-          <div id="holdings"></div>
-          <button class="icon-btn" id="add-holding" type="button">+ ${t("addHolding")}</button>
-          <div class="row cols-3" style="margin-top:12px">
-            <div class="field"><label>${t("cash")}</label><input type="text" id="f-cash" placeholder="50000" /></div>
-            <div class="field"><label>${t("riskProfile")}</label><select id="f-risk"><option value="">—</option><option value="conservative">${t("conservative")}</option><option value="balanced">${t("balanced")}</option><option value="aggressive">${t("aggressive")}</option></select></div>
-            <div class="field"><label>${t("horizon")}</label><input type="text" id="f-horizon" placeholder="1 year" /></div>
+        <div class="disclosure" id="disc-models">
+          <button class="disclosure-head" type="button" data-target="disc-models">
+            <span class="chev">▸</span>
+            <span class="disc-title">${t("modelsEngine")}</span>
+            <span class="disc-summary" id="models-summary"></span>
+          </button>
+          <div class="disclosure-body">
+            <div class="row cols-2">
+              <div class="field">
+                <label>${t("provider")} <span class="badge" id="key-badge"></span></label>
+                <select id="f-provider">${meta.providers.map((p) => `<option value="${esc(p.key)}">${esc(p.label)}</option>`).join("")}</select>
+              </div>
+              <div class="field">
+                <label>${t("backendUrl")}</label>
+                <input type="text" id="f-backend" placeholder="https://…" />
+              </div>
+            </div>
+            <div class="row cols-2">
+              <div class="field" id="quick-pick"></div>
+              <div class="field" id="deep-pick"></div>
+            </div>
+            <div class="row cols-3" id="thinking-config" style="display:none"></div>
+            <div class="sub-label">${t("advanced")}</div>
+            <div class="field" style="margin:0">
+              <label>${t("checkpoint")}</label>
+              <div class="segmented" id="f-checkpoint"><button data-v="" class="on">Default</button><button data-v="1">On</button><button data-v="0">Off</button></div>
+            </div>
           </div>
         </div>
 
-        <div class="card span-2">
-          <h2><span class="step">05</span>${t("advanced")}</h2>
-          <div class="row cols-2">
-            <div class="field"><label>${t("checkpoint")}</label><div class="segmented" id="f-checkpoint"><button data-v="" class="on">Default</button><button data-v="1">On</button><button data-v="0">Off</button></div></div>
-            <div class="field"></div>
+        <div class="disclosure" id="disc-portfolio">
+          <button class="disclosure-head" type="button" data-target="disc-portfolio">
+            <span class="chev">▸</span>
+            <span class="disc-title">${t("portfolio").replace(/（.*）|\s*\(.*\)/, "")}</span>
+            <span class="disc-tag">${t("optional")}</span>
+          </button>
+          <div class="disclosure-body">
+            <p class="muted" style="margin:10px 0 14px">${t("portfolioHint")}</p>
+            <div id="holdings"></div>
+            <button class="add-holding-btn" id="add-holding" type="button">+ ${t("addHolding")}</button>
+            <div class="row cols-3" style="margin-top:16px">
+              <div class="field"><label>${t("cash")}</label><input type="text" id="f-cash" placeholder="50000" /></div>
+              <div class="field"><label>${t("riskProfile")}</label><select id="f-risk"><option value="">—</option><option value="conservative">${t("conservative")}</option><option value="balanced">${t("balanced")}</option><option value="aggressive">${t("aggressive")}</option></select></div>
+              <div class="field"><label>${t("horizon")}</label><input type="text" id="f-horizon" placeholder="1 year" /></div>
+            </div>
           </div>
         </div>
-      </div>
-      <div class="start-wrap"><button class="icon-btn primary start-btn" id="btn-start">${t("start")}</button></div>`;
+
+        <div class="start-wrap"><button class="btn-primary" id="btn-start">${t("start")}</button></div>
+      </div>`;
 
     // defaults
     const today = new Date().toISOString().slice(0, 10);
     document.getElementById("f-date").value = today;
+
+    // disclosure toggles
+    document.querySelectorAll(".disclosure-head").forEach((head) => {
+      head.onclick = () => document.getElementById(head.dataset.target).classList.toggle("open");
+    });
 
     // asset type segmented
     document.querySelectorAll("#f-asset button").forEach((b) => {
@@ -211,21 +210,10 @@
     // ticker -> auto detect asset type
     document.getElementById("f-ticker").oninput = () => {
       const v = document.getElementById("f-ticker").value.toUpperCase();
-      if (CRYPTO_SUFFIXES.some((s) => v.endsWith(s))) {
-        document.querySelectorAll("#f-asset button").forEach((x) => x.classList.toggle("on", x.dataset.v === "crypto"));
-      } else {
-        document.querySelectorAll("#f-asset button").forEach((x) => x.classList.toggle("on", x.dataset.v === "stock"));
-      }
+      const isCrypto = CRYPTO_SUFFIXES.some((s) => v.endsWith(s));
+      document.querySelectorAll("#f-asset button").forEach((x) => x.classList.toggle("on", x.dataset.v === (isCrypto ? "crypto" : "stock")));
       onAssetChange();
     };
-
-    // depth segmented
-    document.querySelectorAll("#f-depth button").forEach((b) => {
-      b.onclick = () => {
-        document.querySelectorAll("#f-depth button").forEach((x) => x.classList.remove("on"));
-        b.classList.add("on");
-      };
-    });
 
     // checkpoint segmented
     document.querySelectorAll("#f-checkpoint button").forEach((b) => {
@@ -236,8 +224,7 @@
     });
 
     // provider -> models + thinking + key badge + backend url
-    const providerSelect = document.getElementById("f-provider");
-    providerSelect.onchange = renderModelPickers;
+    document.getElementById("f-provider").onchange = renderModelPickers;
     renderModelPickers();
 
     // portfolio rows
@@ -252,19 +239,24 @@
 
   function onAssetChange() {
     const isCrypto = document.querySelector("#f-asset button.on")?.dataset.v === "crypto";
-    document.querySelectorAll("#f-analysts .pill").forEach((pill) => {
-      const input = pill.querySelector("input");
-      if (input.value === "fundamentals" && isCrypto) {
-        pill.classList.remove("on");
-        input.checked = false;
-        pill.style.opacity = 0.4;
-        pill.style.pointerEvents = "none";
-      } else {
-        pill.style.opacity = "";
-        pill.style.pointerEvents = "";
-      }
-    });
-    document.getElementById("crypto-hint").style.display = isCrypto ? "block" : "none";
+    const hint = document.getElementById("crypto-hint");
+    if (hint) hint.hidden = !isCrypto;
+  }
+
+  // All analysts always run; fundamentals is unavailable for crypto.
+  function effectiveAnalysts() {
+    const isCrypto = document.querySelector("#f-asset button.on")?.dataset.v === "crypto";
+    const keys = (meta.analysts || []).map((a) => a.key);
+    return isCrypto ? keys.filter((k) => k !== "fundamentals") : keys;
+  }
+
+  function updateModelsSummary() {
+    const el = document.getElementById("models-summary");
+    if (!el) return;
+    const info = providerInfo(currentProvider());
+    const quickSel = document.getElementById("model-quick");
+    const quick = quickSel && quickSel.value && quickSel.value !== "custom" ? quickSel.value : "";
+    el.textContent = [info.label, quick].filter(Boolean).join(" · ");
   }
 
   function currentProvider() {
@@ -296,6 +288,18 @@
     const mods = meta.models[key] || { quick: [], deep: [] };
     document.getElementById("quick-pick").innerHTML = modelPicker("quick", mods.quick || []);
     document.getElementById("deep-pick").innerHTML = modelPicker("deep", mods.deep || []);
+
+    // wire custom-model show/hide + summary (inline <script> in innerHTML won't run)
+    ["quick", "deep"].forEach((mode) => {
+      const sel = document.getElementById(`model-${mode}`);
+      const custom = document.getElementById(`model-${mode}-custom`);
+      if (!sel) return;
+      sel.onchange = () => {
+        if (custom) custom.style.display = sel.value === "custom" ? "" : "none";
+        updateModelsSummary();
+      };
+    });
+    updateModelsSummary();
 
     // thinking config
     const tc = document.getElementById("thinking-config");
@@ -330,19 +334,13 @@
           ${options.map((o) => `<option value="${esc(o.value)}">${esc(o.label)}</option>`).join("")}
         </select>
         ${hasCustom ? `<input type="text" id="${customId}" placeholder="${t("customModelHint")}" style="display:none;margin-top:6px" />` : ""}
-      </div>
-      <script>
-        (function(){
-          var s = document.getElementById("${selectId}");
-          ${hasCustom ? `var c = document.getElementById("${customId}"); s.onchange = function(){ c.style.display = s.value === "custom" ? "" : "none"; };` : ""}
-        })();
-      </script>`;
+      </div>`;
   }
 
   function addHoldingRow() {
     const wrap = document.getElementById("holdings");
     const row = document.createElement("div");
-    row.className = "row cols-3";
+    row.className = "holding-row";
     row.innerHTML = `
       <div class="field"><label>${t("holdingTicker")}</label><input type="text" class="h-ticker" placeholder="NVDA" /></div>
       <div class="field"><label>${t("shares")}</label><input type="number" class="h-shares" placeholder="100" /></div>
@@ -354,13 +352,9 @@
     return `<div class="field"><label>${label}</label><select id="${id}"><option value="">—</option>${options.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("")}</select></div>`;
   }
 
-  function selectedAnalystKeys() {
-    return Array.from(document.querySelectorAll("#f-analysts input:checked")).map((i) => i.value);
-  }
-
   function collectPortfolio() {
     const positions = [];
-    document.querySelectorAll("#holdings .row").forEach((row) => {
+    document.querySelectorAll("#holdings .holding-row").forEach((row) => {
       const ticker = row.querySelector(".h-ticker").value.trim();
       if (!ticker) return;
       const shares = row.querySelector(".h-shares").value.trim();
@@ -398,8 +392,8 @@
       ticker,
       analysis_date: date,
       asset_type: segValue("f-asset") || null,
-      analysts: selectedAnalystKeys(),
-      research_depth: parseInt(segValue("f-depth") || "1", 10),
+      analysts: effectiveAnalysts(),
+      research_depth: 3, // fixed "Medium" depth for all runs
       llm_provider: provider,
       backend_url: document.getElementById("f-backend").value.trim() || null,
       quick_model: quickModel,
