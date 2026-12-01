@@ -10,6 +10,16 @@ class ConditionalLogic:
         """Initialize with configuration parameters."""
         self.max_debate_rounds = max_debate_rounds
         self.max_risk_discuss_rounds = max_risk_discuss_rounds
+        # Populated by GraphSetup when the grounding-verification gate is on, so
+        # a finished analyst routes to its verify node instead of its clear node.
+        self.verification_enabled = False
+        self.verify_node_for: dict[str, str] = {}
+
+    def _after_analyst(self, clear_node: str) -> str:
+        """Next node once an analyst stops calling tools: verify node or clear."""
+        if self.verification_enabled:
+            return self.verify_node_for.get(clear_node, clear_node)
+        return clear_node
 
     def should_continue_market(self, state: AgentState):
         """Determine if market analysis should continue."""
@@ -17,7 +27,7 @@ class ConditionalLogic:
         last_message = messages[-1]
         if last_message.tool_calls:
             return "tools_market"
-        return "Msg Clear Market"
+        return self._after_analyst("Msg Clear Market")
 
     def should_continue_social(self, state: AgentState):
         """Determine if sentiment-analyst tool round should continue.
@@ -31,7 +41,7 @@ class ConditionalLogic:
         last_message = messages[-1]
         if last_message.tool_calls:
             return "tools_social"
-        return "Msg Clear Sentiment"
+        return self._after_analyst("Msg Clear Sentiment")
 
     def should_continue_news(self, state: AgentState):
         """Determine if news analysis should continue."""
@@ -39,7 +49,7 @@ class ConditionalLogic:
         last_message = messages[-1]
         if last_message.tool_calls:
             return "tools_news"
-        return "Msg Clear News"
+        return self._after_analyst("Msg Clear News")
 
     def should_continue_fundamentals(self, state: AgentState):
         """Determine if fundamentals analysis should continue."""
@@ -47,7 +57,7 @@ class ConditionalLogic:
         last_message = messages[-1]
         if last_message.tool_calls:
             return "tools_fundamentals"
-        return "Msg Clear Fundamentals"
+        return self._after_analyst("Msg Clear Fundamentals")
 
     def should_continue_debate(self, state: AgentState) -> str:
         """Determine if debate should continue."""

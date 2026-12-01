@@ -37,6 +37,7 @@ from tradingagents.dataflows.utils import safe_ticker_component
 from tradingagents.default_config import DEFAULT_CONFIG
 from tradingagents.llm_clients import create_llm_client
 from tradingagents.reporting import write_report_tree
+from tradingagents.verification.ledger import reset_current_ledger
 
 from .checkpointer import checkpoint_step, clear_checkpoint, get_checkpointer, thread_id
 from .conditional_logic import ConditionalLogic
@@ -147,6 +148,12 @@ class TradingAgentsGraph:
             self.deep_thinking_llm,
             self.tool_nodes,
             self.conditional_logic,
+            classifier_llm=self.quick_thinking_llm,
+            verification_enabled=bool(self.config.get("verification_enabled", False)),
+            verification_max_retries=int(self.config.get("verification_max_retries", 1)),
+            verification_use_llm_classifier=bool(
+                self.config.get("verification_use_llm_classifier", True)
+            ),
         )
 
         self.propagator = Propagator(
@@ -540,6 +547,10 @@ class TradingAgentsGraph:
         same point-in-time cutoff as lessons, so a backtest can't read notes
         written in its own future).
         """
+        # Fresh provenance ledger for this run: execute_python registers each
+        # computation here and the grounding gate verifies cited [calc:<id>]s
+        # against it. Reset per run so ids never collide across analyses.
+        reset_current_ledger()
         set_config({
             "current_ticker": company_name,
             "current_trade_date": str(trade_date),

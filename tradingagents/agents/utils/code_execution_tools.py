@@ -20,6 +20,7 @@ from langchain_core.tools import tool
 from tradingagents.dataflows.config import get_config
 from tradingagents.dataflows.interface import route_to_vendor
 from tradingagents.sandbox import run_in_sandbox
+from tradingagents.verification.ledger import format_stamp, get_current_ledger
 
 
 def _strip_vendor_header(raw):
@@ -133,7 +134,9 @@ def execute_python(
         "when available, with keys 'income_stmt', 'balance_sheet', 'cashflow' "
         "(line items are the index, fiscal year-end dates are the columns) — "
         "use it for DCF or financial ratios. pandas and numpy are importable. "
-        "No network access.",
+        "No network access. The tool returns a provenance stamp [calc:<id>]; "
+        "when you state the computed number in your report, write the number "
+        "immediately followed by that exact [calc:<id>] so it can be verified.",
     ],
 ) -> str:
     """Run Python in a sandbox to compute real numbers instead of estimating them.
@@ -145,7 +148,9 @@ def execute_python(
     statements is preloaded when available. There is no network access, a time
     and memory limit apply, and only a short summary is returned — so assign the
     answer to ``result`` or print only what matters. Never report a computed
-    number you did not compute with this tool.
+    number you did not compute with this tool. The returned summary ends with a
+    provenance stamp ``[calc:<id>]``; cite it next to the number in the report so
+    the grounding verifier can confirm the figure is real.
     """
     cfg = get_config()
     if not cfg.get("code_execution_enabled"):
@@ -199,4 +204,16 @@ def execute_python(
     summary = "\n".join(parts).strip()
     if not summary:
         return "(no output — assign your answer to `result` or print() it)"
-    return summary[:4000]
+    summary = summary[:4000]
+
+    # Provenance: register this computation in the run-scoped ledger and hand the
+    # model a system-generated, unforgeable id to cite as [calc:<id>]. A number
+    # is grounded because it came out of here — not because the model appended a
+    # tag afterwards — so a fabricated citation can always be detected later. No
+    # active ledger (e.g. the tool called outside a run) degrades to no stamp.
+    if cfg.get("code_provenance_enabled", True):
+        ledger = get_current_ledger()
+        if ledger is not None:
+            calc_id = ledger.register(code=code, stdout=stdout, result=out.get("result"))
+            summary = f"{summary}\n{format_stamp(calc_id)}"
+    return summary

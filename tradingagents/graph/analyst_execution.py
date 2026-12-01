@@ -10,6 +10,7 @@ class AnalystNodeSpec:
     clear_node: str
     tool_node: str
     report_key: str
+    verify_node: str
 
 
 @dataclass(frozen=True)
@@ -24,6 +25,7 @@ ANALYST_NODE_SPECS: dict[str, AnalystNodeSpec] = {
         clear_node="Msg Clear Market",
         tool_node="tools_market",
         report_key="market_report",
+        verify_node="Verify Market",
     ),
     "social": AnalystNodeSpec(
         # Wire key stays "social" for saved-config back-compat; the
@@ -35,6 +37,7 @@ ANALYST_NODE_SPECS: dict[str, AnalystNodeSpec] = {
         clear_node="Msg Clear Sentiment",
         tool_node="tools_social",
         report_key="sentiment_report",
+        verify_node="Verify Sentiment",
     ),
     "news": AnalystNodeSpec(
         key="news",
@@ -42,6 +45,7 @@ ANALYST_NODE_SPECS: dict[str, AnalystNodeSpec] = {
         clear_node="Msg Clear News",
         tool_node="tools_news",
         report_key="news_report",
+        verify_node="Verify News",
     ),
     "fundamentals": AnalystNodeSpec(
         key="fundamentals",
@@ -49,6 +53,7 @@ ANALYST_NODE_SPECS: dict[str, AnalystNodeSpec] = {
         clear_node="Msg Clear Fundamentals",
         tool_node="tools_fundamentals",
         report_key="fundamentals_report",
+        verify_node="Verify Fundamentals",
     ),
 }
 

@@ -76,3 +76,9 @@ class AgentState(MessagesState):
     past_context: Annotated[str, "Memory log context injected at run start (same-ticker decisions + cross-ticker lessons)"]
     research_notes: Annotated[str, "Reusable analysis frameworks and cross-company insights injected at run start"]
     portfolio_context: Annotated[str, "Optional user portfolio (holdings, cost basis, cash, risk profile) for personalized position advice"]
+
+    # Grounding-verification gate bookkeeping (only used when verification_enabled).
+    # verification_rounds: per-report retry counter bounding the gate loop.
+    # verification_decision: last gate verdict ("retry" or "proceed") the router reads.
+    verification_rounds: Annotated[dict, "Per-report grounding-gate retry counts"]
+    verification_decision: Annotated[str, "Last grounding-gate routing decision"]

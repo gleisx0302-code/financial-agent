@@ -32,6 +32,11 @@ _ENV_OVERRIDES = {
     "TRADINGAGENTS_CODE_EXECUTION_BACKEND":        "code_execution_backend",
     "TRADINGAGENTS_CODE_EXECUTION_TIMEOUT_S":      "code_execution_timeout_s",
     "TRADINGAGENTS_CODE_EXECUTION_MAX_MEMORY_MB":  "code_execution_max_memory_mb",
+    "TRADINGAGENTS_CODE_PROVENANCE_ENABLED":       "code_provenance_enabled",
+    # Grounding verification (provenance gate on analyst reports).
+    "TRADINGAGENTS_VERIFICATION_ENABLED":           "verification_enabled",
+    "TRADINGAGENTS_VERIFICATION_MAX_RETRIES":       "verification_max_retries",
+    "TRADINGAGENTS_VERIFICATION_USE_LLM_CLASSIFIER": "verification_use_llm_classifier",
     # Cross-session research notebook (reusable frameworks / cross-company insights).
     "TRADINGAGENTS_RESEARCH_MEMORY_ENABLED":       "research_memory_enabled",
     "TRADINGAGENTS_RESEARCH_NOTEBOOK_PATH":        "research_notebook_path",
@@ -101,6 +106,20 @@ DEFAULT_CONFIG = _apply_env_overrides({
     # high enough not to abort interpreter startup while still bounding runaway
     # allocations. Best-effort on macOS (see sandbox/runner.py).
     "code_execution_max_memory_mb": 2048,
+    # Provenance stamps: execute_python registers each computation in a run-scoped
+    # ledger and appends an unforgeable [calc:<id>] the model cites. Benign and
+    # cheap, so on by default; the grounding verifier below depends on it.
+    "code_provenance_enabled": True,
+    # Grounding verification gate: after each analyst report, check that every
+    # computed number is backed by a real [calc:<id>] computation (deterministic
+    # verifier) and that no computed metric is stated without one (LLM
+    # classifier). On a failure it sends the analyst back to actually compute the
+    # figure, up to max_retries, then annotates any still-ungrounded numbers as
+    # unverified. Off by default: it adds an LLM call per analyst and can trigger
+    # retries, so it is opt-in (and makes a clean sandbox-vs-no-sandbox ablation).
+    "verification_enabled": False,
+    "verification_max_retries": 1,
+    "verification_use_llm_classifier": True,
     # Cross-session research notebook: reusable analysis frameworks and
     # cross-company insights, distilled right after each analysis (no need to
     # wait for the market outcome) and injected at the start of later runs.

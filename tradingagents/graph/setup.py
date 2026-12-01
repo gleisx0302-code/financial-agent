@@ -21,6 +21,10 @@ from tradingagents.agents import (
     create_trader,
 )
 from tradingagents.agents.utils.agent_states import AgentState
+from tradingagents.verification.node import (
+    create_verification_node,
+    should_route_verification,
+)
 
 from .analyst_execution import build_analyst_execution_plan
 from .conditional_logic import ConditionalLogic
@@ -51,12 +55,34 @@ class GraphSetup:
         deep_thinking_llm: Any,
         tool_nodes: dict[str, ToolNode],
         conditional_logic: ConditionalLogic,
+        classifier_llm: Any = None,
+        verification_enabled: bool = False,
+        verification_max_retries: int = 1,
+        verification_use_llm_classifier: bool = True,
     ):
-        """Initialize with required components."""
+        """Initialize with required components.
+
+        The ``verification_*`` parameters configure the optional grounding gate
+        inserted after each analyst (see tradingagents.verification). When
+        ``verification_enabled`` is False the graph shape is unchanged.
+        """
         self.quick_thinking_llm = quick_thinking_llm
         self.deep_thinking_llm = deep_thinking_llm
         self.tool_nodes = tool_nodes
         self.conditional_logic = conditional_logic
+        self.classifier_llm = classifier_llm if classifier_llm is not None else quick_thinking_llm
+        self.verification_enabled = verification_enabled
+        self.verification_max_retries = verification_max_retries
+        self.verification_use_llm_classifier = verification_use_llm_classifier
+
+    @staticmethod
+    def _make_verify_router(agent_node: str, clear_node: str):
+        """Router for a verify node: back to the analyst (retry) or on to clear."""
+
+        def router(state):
+            return should_route_verification(state, agent_node, clear_node)
+
+        return router
 
     def setup_graph(
         self, selected_analysts=("market", "social", "news", "fundamentals")
@@ -71,6 +97,13 @@ class GraphSetup:
                 - "fundamentals": Fundamentals analyst
         """
         plan = build_analyst_execution_plan(selected_analysts)
+
+        # Let finished analysts route to their verify node instead of their clear
+        # node when the grounding gate is on (consumed by ConditionalLogic).
+        self.conditional_logic.verification_enabled = self.verification_enabled
+        self.conditional_logic.verify_node_for = {
+            spec.clear_node: spec.verify_node for spec in plan.specs
+        }
 
         analyst_factories = {
             "market": lambda: create_market_analyst(self.quick_thinking_llm),
@@ -99,6 +132,18 @@ class GraphSetup:
             workflow.add_node(spec.agent_node, analyst_factories[spec.key]())
             workflow.add_node(spec.clear_node, create_msg_delete())
             workflow.add_node(spec.tool_node, self.tool_nodes[spec.key])
+            if self.verification_enabled:
+                workflow.add_node(
+                    spec.verify_node,
+                    create_verification_node(
+                        report_key=spec.report_key,
+                        agent_node=spec.agent_node,
+                        clear_node=spec.clear_node,
+                        classifier_llm=self.classifier_llm,
+                        max_retries=self.verification_max_retries,
+                        use_llm_classifier=self.verification_use_llm_classifier,
+                    ),
+                )
 
         # Add other nodes
         workflow.add_node("Bull Researcher", bull_researcher_node)
@@ -120,13 +165,30 @@ class GraphSetup:
             current_tools = spec.tool_node
             current_clear = spec.clear_node
 
-            # Add conditional edges for current analyst
-            workflow.add_conditional_edges(
-                current_analyst,
-                getattr(self.conditional_logic, f"should_continue_{spec.key}"),
-                [current_tools, current_clear],
-            )
-            workflow.add_edge(current_tools, current_analyst)
+            # Add conditional edges for current analyst. With the grounding gate
+            # on, a finished analyst routes to its verify node, which either
+            # sends it back (retry: go actually compute the ungrounded figures
+            # via the existing analyst<->tools loop) or on to the clear node.
+            should_continue = getattr(self.conditional_logic, f"should_continue_{spec.key}")
+            if self.verification_enabled:
+                workflow.add_conditional_edges(
+                    current_analyst,
+                    should_continue,
+                    [current_tools, spec.verify_node],
+                )
+                workflow.add_edge(current_tools, current_analyst)
+                workflow.add_conditional_edges(
+                    spec.verify_node,
+                    self._make_verify_router(spec.agent_node, current_clear),
+                    [current_analyst, current_clear],
+                )
+            else:
+                workflow.add_conditional_edges(
+                    current_analyst,
+                    should_continue,
+                    [current_tools, current_clear],
+                )
+                workflow.add_edge(current_tools, current_analyst)
 
             # Connect to next analyst or to Bull Researcher if this is the last analyst
             if i < len(plan.specs) - 1:
